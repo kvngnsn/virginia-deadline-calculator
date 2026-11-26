@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virginia Deadline Calculator</title>
+<meta name="description" content="Compute Virginia civil-litigation deadlines from case dates, with the rule, citation and arithmetic behind each one. Runs offline in your browser. Not legal advice.">
+<meta name="color-scheme" content="light dark">
+<style>
+  :root {
+    --paper: #eef1ec;
+    --sheet: #fafbf8;
+    --ink: #1c2836;
+    --ink-2: #4a5867;
+    --rule: #c9d1cc;
+    --stamp: #5b3fa8;
+    --verify-bg: #fbf0cf;
+    --verify-ink: #6e4600;
+    --danger: #a3261b;
+    --focus: #2d5bd7;
+    --serif: "Rockwell", "Roboto Slab", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #121820;
+      --sheet: #19212b;
+      --ink: #e3e8ee;
+      --ink-2: #a3afbc;
+      --rule: #2e3946;
+      --stamp: #b8a5f5;
+      --verify-bg: #3a2e0e;
+      --verify-ink: #f3c969;
+      --danger: #ff8a7a;
+      --focus: #8db0ff;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #121820;
+    --sheet: #19212b;
+    --ink: #e3e8ee;
+    --ink-2: #a3afbc;
+    --rule: #2e3946;
+    --stamp: #b8a5f5;
+    --verify-bg: #3a2e0e;
+    --verify-ink: #f3c969;
+    --danger: #ff8a7a;
+    --focus: #8db0ff;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.5 var(--sans);
+    overflow-x: hidden;
+  }
+  a { color: var(--stamp); text-underline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+
+  header.top { padding: 32px 0 20px; }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.6rem);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+  }
+  .lede { margin: 0 0 16px; max-width: 62ch; color: var(--ink-2); font-size: 1.05rem; }
+  .notice {
+    margin: 0;
+    max-width: 75ch;
+    padding: 10px 14px;
+    border-left: 4px solid var(--stamp);
+    background: var(--sheet);
+    font-size: 0.95rem;
+  }
+
+  .layout { display: grid; gap: 28px; padding-bottom: 40px; }
+  @media (min-width: 900px) {
+    .layout { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); align-items: start; }
+    .panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  }
+
+  .panel {
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 18px 16px;
+  }
+  .panel h2 { font-family: var(--serif); font-size: 1.25rem; margin: 0 0 12px; }
+  fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+  legend { font-weight: 650; font-size: 0.95rem; padding: 0; margin-bottom: 6px; color: var(--stamp); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 0.92rem; font-weight: 550; margin-bottom: 3px; }
+  .help { margin: 3px 0 0; font-size: 0.8rem; color: var(--ink-2); }
+  input[type="date"], select {
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 10px;
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: inherit;
+    font-size: 0.95rem;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--stamp);
+    background: transparent;
+    color: var(--stamp);
+    cursor: pointer;
+  }
+  button.primary { background: var(--stamp); color: var(--sheet); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .jump { display: inline-block; margin-top: 10px; font-size: 0.95rem; }
+  @media (min-width: 900px) { .jump { display: none; } }
+  #caption { font-family: var(--serif); font-style: italic; margin: 10px 0 0; min-height: 1.5em; color: var(--ink-2); }
+
+  .results-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  #summary { margin: 0; font-size: 1.05rem; }
+  #court-notes p { margin: 4px 0 0; font-size: 0.9rem; color: var(--ink-2); max-width: 75ch; }
+  .problem { border: 1px solid var(--danger); color: var(--danger); border-radius: 6px; padding: 4px 12px; margin-top: 12px; }
+
+  ol.docket { list-style: none; margin: 18px 0 0; padding: 0; border-top: 2px solid var(--ink); }
+  .deadline {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .stamp {
+    align-self: start;
+    width: 4.6rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 4px 5px;
+    border: 2px solid var(--stamp);
+    border-radius: 6px;
+    color: var(--stamp);
+    font-family: var(--serif);
+    line-height: 1;
+    transform: rotate(-2deg);
+    font-variant-numeric: tabular-nums;
+  }
+  .stamp-m { font-size: 0.85rem; font-weight: 700; }
+  .stamp-d { font-size: 2rem; font-weight: 700; margin: 2px 0; }
+  .stamp-y { font-size: 0.8rem; letter-spacing: 0.04em; }
+  .is-overdue .stamp { color: var(--danger); border-color: var(--danger); }
+
+  .deadline-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+  .deadline h3, .manual-list h3 { font-size: 1.08rem; margin: 0; line-height: 1.3; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.verify { background: var(--verify-bg); color: var(--verify-ink); }
+  .badge.manual { background: var(--danger); color: var(--sheet); }
+  .badge.plain { border: 1px solid var(--rule); color: var(--ink-2); font-weight: 500; }
+  .when { margin: 4px 0 0; font-weight: 600; }
+  .due { font-weight: 500; color: var(--ink-2); margin-left: 6px; }
+  .due.overdue { color: var(--danger); font-weight: 650; }
+  .due.today { color: var(--stamp); font-weight: 650; }
+  .cite { margin: 2px 0 0; font-family: var(--serif); color: var(--ink-2); overflow-wrap: anywhere; }
+  .how { margin: 8px 0 0; max-width: 75ch; overflow-wrap: anywhere; }
+  .verify-box { margin-top: 10px; padding: 8px 12px; background: var(--verify-bg); color: var(--verify-ink); border-radius: 6px; max-width: 75ch; }
+  .verify-title { margin: 0; font-weight: 650; font-size: 0.92rem; }
+  .verify-box ul, .more ul, .manual-list ul { margin: 4px 0 0; padding-left: 1.2em; font-size: 0.92rem; }
+  .verify-box li, .more li { overflow-wrap: anywhere; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--stamp); font-weight: 550; font-size: 0.95rem; }
+  .more > *:not(summary) { max-width: 75ch; }
+  .rule-desc { font-family: var(--serif); font-size: 1rem; line-height: 1.6; }
+  .small, .small-head { font-size: 0.85rem; color: var(--ink-2); margin: 8px 0 0; overflow-wrap: anywhere; }
+  .small-head { font-weight: 650; }
+  .ruletext-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--serif);
+    font-size: 0.88rem;
+    line-height: 1.55;
+    max-height: 22rem;
+    overflow-y: auto;
+    padding: 10px 12px;
+    margin-top: 6px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+
+  section.extra h2 { font-family: var(--serif); font-size: 1.2rem; margin: 28px 0 8px; }
+  .manual-list, .missing-list { list-style: none; padding: 0; margin: 0; }
+  .manual-list > li { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .manual-list p { margin: 4px 0 0; max-width: 75ch; }
+  .missing-list li { padding: 6px 0; border-bottom: 1px dashed var(--rule); max-width: 75ch; }
+
+  .nw { white-space: nowrap; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  main:focus { outline: none; }
+  footer { border-top: 1px solid var(--rule); padding: 20px 0 40px; font-size: 0.88rem; color: var(--ink-2); }
+  footer p { margin: 0 0 8px; max-width: 80ch; }
+
+  @media (max-width: 480px) {
+    .deadline { gap: 12px; }
+    .stamp { width: 3.9rem; }
+    .stamp-d { font-size: 1.6rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Virginia deadline calculator</h1>
+    <p class="lede">Enter case dates. Get Virginia civil deadlines, each with its rule, citation and the arithmetic behind the date.</p>
+    <p class="notice"><strong>Not legal advice.</strong> Every date here is a draft for attorney review. No rule in this set has been verified; check official sources before relying on any date. Runs in your browser; nothing you enter leaves this page.</p>
+  </header>
+
+  <div class="layout">
+    <form class="panel" id="case-form" autocomplete="off" aria-labelledby="form-title">
+      <h2 id="form-title">Case dates</h2>
+      <div class="field">
+        <label for="court">Court</label>
+        <select id="court" name="court"></select>
+      </div>
+      <div class="field">
+        <label for="asOf">Count days remaining from</label>
+        <input type="date" id="asOf" name="asOf" aria-describedby="help-asOf">
+        <p class="help" id="help-asOf">Defaults to today.</p>
+      </div>
+      <div id="event-fields"></div>
+      <div class="row">
+        <button type="button" id="load-sample">Load sample matter</button>
+        <button type="button" id="clear">Clear dates</button>
+      </div>
+      <p id="caption" aria-live="polite"></p>
+      <a class="jump" href="#results">Jump to deadlines</a>
+    </form>
+
+    <main id="results" aria-labelledby="results-title" tabindex="-1">
+      <h2 id="results-title" class="sr-only">Deadlines</h2>
+      <div class="results-head">
+        <p id="summary" aria-live="polite"></p>
+        <div class="row">
+          <button type="button" class="primary" id="dl-ics" disabled>Download .ics</button>
+          <button type="button" id="dl-csv" disabled>Download .csv</button>
+        </div>
+      </div>
+      <div id="court-notes"></div>
+      <div id="problems"></div>
+      <ol class="docket" id="deadlines"></ol>
+      <section class="extra" id="manual"></section>
+      <section class="extra" id="missing"></section>
+    </main>
+  </div>
+
+  <footer>
+    <p>Rules and data as of the AttorneyOS snapshot, Nov 2026. Official rule text excerpts were captured from the Rules of the Supreme Court of Virginia on 2026-10-15. Rules change; confirm against the current official sources and your court's scheduling order.</p>
+    <p>Weekend and holiday handling follows the source calendar. Where that calendar differs from current Va. Code § 2.2-3300 (Lee-Jackson Day, Christmas Eve, Election Day, observed New Year's Day), the affected date is flagged rather than changed.</p>
+    <p>MIT License. Source and rule list: see the repository README.</p>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
